@@ -1,0 +1,3 @@
+# Сгенерировано scripts/write-api-redirects.mjs
+/api/*  /.netlify/functions/api/:splat  200
+/*  /index.html  200
