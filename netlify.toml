@@ -1,0 +1,68 @@
+# ─────────────────────────────────────────────────────────────
+# Golden Craft Season 3 — Netlify
+# Frontend (React/Vite) + Netlify Functions (/api/*) в одном проекте.
+# Firebase используется только как Firestore (Spark) + Admin SDK из функций.
+# Cloud Functions / Blaze не требуются.
+# ─────────────────────────────────────────────────────────────
+
+[build]
+  # Netlify сам устанавливает зависимости корня; для сборки functions нужен
+  # отдельный npm ci внутри functions/ (firebase-admin, tsup, typescript).
+  command = "npm ci --prefix functions && npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NPM_FLAGS = "--no-audit --no-fund"
+
+[functions]
+  # tsup собирает functions/src/index.ts -> functions/dist/api.js
+  directory = "functions/dist"
+  node_bundler = "esbuild"
+
+# ── API: same-origin rewrite на Netlify Function `api` ───────
+# /api/auth/*, /api/admin/* и POST /api/applications обслуживаются одной
+# функцией. Rewrite сохраняет cookie __Host-gc_admin_session first-party.
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+  force = true
+
+# SPA: все остальные маршруты React Router отдают index.html.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
+    Cross-Origin-Opener-Policy = "same-origin-allow-popups"
+    # Firebase JS SDK используется только для чтения publicStats/season3
+    # (Firestore WebChannel). Cloud Functions в браузере больше не вызываются.
+    Content-Security-Policy = "default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseapp.com; frame-src 'self' https://*.firebaseapp.com; base-uri 'self'; form-action 'self'; object-src 'none'"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/admin"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/admin/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"

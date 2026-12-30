@@ -1,0 +1,47 @@
+{
+  "name": "goldencraft-season3",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Golden Craft Season 3 — сайт приёма заявок на Minecraft-сервер",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build && npm run functions:build && node scripts/write-api-redirects.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "functions:install": "npm --prefix functions install",
+    "functions:build": "npm --prefix functions run build",
+    "functions:typecheck": "npm --prefix functions run typecheck",
+    "functions:test": "npm --prefix functions run test",
+    "api:dev": "npm --prefix functions run dev:api",
+    "emulators": "firebase emulators:start --only firestore",
+    "deploy:firebase": "firebase deploy --only firestore:rules,firestore:indexes"
+  },
+  "dependencies": {
+    "clsx": "^2.1.1",
+    "firebase": "^13.4.0",
+    "firebase-admin": "^14.6.0",
+    "lucide-react": "^1.89.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.1.0",
+    "autoprefixer": "^10.4.21",
+    "postcss": "^8.5.6",
+    "tailwindcss": "^3.4.19",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.0",
+    "vitest": "^3.2.4"
+  }
+}

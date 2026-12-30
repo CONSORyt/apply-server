@@ -1,0 +1,31 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Публично читается только обезличенная статистика сезона
+    // (количество мест и заявок, без имён, email и контактов).
+    // Пишется исключительно Netlify Functions через Admin SDK.
+    match /publicStats/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // ВСЁ остальное полностью закрыто для клиентов:
+    //  - applications        (заявки)
+    //  - mailLogs            (журнал писем)
+    //  - auditLogs           (аудит действий)
+    //  - adminAuth           (единственная учётная запись: email + scrypt-хеш)
+    //  - adminSessions       (серверные сессии; ID = SHA-256 токена cookie)
+    //  - adminLoginLimits    (лимиты попыток входа)
+    //  - nicknameLocks, submissionLocks, counters, rateLimits (служебные)
+    //
+    // Админ-панель не использует Firebase Authentication и не читает
+    // Firestore напрямую: все привилегированные операции идут через
+    // Netlify Function api с проверкой серверной сессии, CSRF и
+    // единственной учётной записи администратора.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
