@@ -1,86 +1,74 @@
-export interface NormalizedError {
-  code: string;
-  message: string;
-  fieldErrors?: Record<string, string>;
+import { ZodError } from 'zod';
+
+export interface FieldErrors {
+  [field: string]: string;
+}
+
+export interface ApiErrorOptions {
   details?: Record<string, unknown>;
+  headers?: Record<string, string>;
 }
 
-const API_MESSAGES: Record<string, string> = {
-  INVALID_CREDENTIALS: 'Неверный email или пароль.',
-  TOO_MANY_ATTEMPTS: 'Слишком много попыток входа. Попробуйте позже.',
-  UNAUTHENTICATED: 'Требуется вход в аккаунт администратора.',
-  CSRF_INVALID: 'Проверка безопасности не пройдена. Обновите страницу и попробуйте снова.',
-  INVALID_CURRENT_PASSWORD: 'Неверный текущий пароль.',
-  NETWORK_ERROR: 'Нет соединения с сервером. Проверьте интернет и попробуйте ещё раз.',
-  WEAK_PASSWORD: 'Пароль не соответствует требованиям безопасности.',
-};
+/**
+ * Ошибка прикладного уровня. Используется и в HTTP-API Netlify Functions,
+ * и в общей бизнес-логике (заявки, письма, аутентификация).
+ */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly details?: Record<string, unknown>;
+  readonly headers?: Record<string, string>;
 
-const GENERIC_MESSAGES: Record<string, string> = {
-  'permission-denied': 'Недостаточно прав для этого действия.',
-  unauthenticated: 'Требуется вход в аккаунт.',
-  unavailable: 'Сервис временно недоступен. Проверьте соединение и попробуйте ещё раз.',
-  'network-request-failed': 'Нет соединения с сервером. Проверьте интернет.',
-  'failed-precondition': 'Действие сейчас невозможно. Обновите страницу и попробуйте ещё раз.',
-  'resource-exhausted': 'Слишком много запросов. Попробуйте позже.',
-  'deadline-exceeded': 'Сервер отвечает слишком долго. Попробуйте ещё раз.',
-  internal: 'Внутренняя ошибка сервера. Попробуйте ещё раз через пару минут.',
-};
-
-export function normalizeError(error: unknown): NormalizedError {
-  const raw = error as {
-    code?: string;
-    message?: string;
-    details?: unknown;
-    status?: number;
-  } | null;
-
-  const rawCode = typeof raw?.code === 'string' ? raw.code : '';
-  const code = rawCode.replace(/^functions\//, '').replace(/^firestore\//, '') || 'unknown';
-  const details =
-    raw?.details && typeof raw.details === 'object'
-      ? (raw.details as Record<string, unknown>)
-      : undefined;
-
-  const fieldErrors =
-    details?.fieldErrors && typeof details.fieldErrors === 'object'
-      ? (details.fieldErrors as Record<string, string>)
-      : undefined;
-
-  const isHttpApiError = typeof raw?.status === 'number';
-  let message = '';
-
-  if (rawCode.startsWith('functions/') && raw?.message) {
-    message = raw.message;
-  } else if (isHttpApiError) {
-    message = raw?.message || API_MESSAGES[code] || 'Не удалось выполнить запрос. Попробуйте ещё раз.';
-  } else if (API_MESSAGES[code]) {
-    message = API_MESSAGES[code]!;
-  } else if (GENERIC_MESSAGES[code]) {
-    message = GENERIC_MESSAGES[code]!;
-  } else if (raw?.message && !raw.message.toLowerCase().includes('firebase')) {
-    message = raw.message;
-  } else {
-    message = 'Что-то пошло не так. Попробуйте ещё раз.';
+  constructor(status: number, code: string, message: string, options?: ApiErrorOptions) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.details = options?.details;
+    this.headers = options?.headers;
   }
+}
 
-  if (typeof details?.error === 'string' && code === 'internal') {
-    message = details.error;
+export function firstZodError(error: ZodError): string {
+  const issue = error.issues[0];
+  return issue?.message ?? 'Проверьте заполнение формы';
+}
+
+export function zodFieldErrors(error: ZodError): FieldErrors {
+  const result: FieldErrors = {};
+  for (const issue of error.issues) {
+    const field = issue.path.join('.') || 'form';
+    if (!result[field]) result[field] = issue.message;
   }
-
-  return {
-    code: rawCode || code,
-    message,
-    fieldErrors,
-    details,
-  };
+  return result;
 }
 
-export function getRetryAfter(details: Record<string, unknown> | undefined): Date | null {
-  if (!details || typeof details.retryAfter !== 'string') return null;
-  const date = new Date(details.retryAfter);
-  return Number.isNaN(date.getTime()) ? null : date;
+/** Ошибка валидации админ-API (исторический код INVALID_ARGUMENT). */
+export function validationError(error: ZodError): ApiError {
+  return new ApiError(400, 'INVALID_ARGUMENT', firstZodError(error), {
+    details: { fieldErrors: zodFieldErrors(error) },
+  });
 }
 
-export function messageFromError(error: unknown): string {
-  return normalizeError(error).message;
+/** Ошибка валидации публичной формы (код совместим с прежним callable). */
+export function invalidArguments(error: ZodError): ApiError {
+  return new ApiError(400, 'invalid-argument', firstZodError(error), {
+    details: { fieldErrors: zodFieldErrors(error) },
+  });
+}
+
+export function internalError(
+  message = 'Внутренняя ошибка сервера. Попробуйте ещё раз.',
+): ApiError {
+  return new ApiError(500, 'internal', message);
+}
+
+export function errorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  return 'Неизвестная ошибка';
+}
+
+export function safeErrorForLog(error: unknown): string {
+  return errorMessage(error).slice(0, 800);
 }
