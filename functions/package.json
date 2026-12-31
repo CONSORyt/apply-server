@@ -1,0 +1,29 @@
+{
+  "name": "goldencraft-season3-functions",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Netlify Functions и Firestore Admin SDK для Golden Craft Season 3",
+  "main": "dist/api.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "tsup",
+    "build:watch": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "dev:api": "node scripts/dev-server.mjs",
+    "admin:set-password": "node scripts/set-admin-password.mjs",
+    "counters:init": "node scripts/init-counters.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.6.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "tsup": "^8.5.1",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}
