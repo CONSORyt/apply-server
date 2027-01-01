@@ -279,7 +279,7 @@ export function ApplyPage() {
       if (normalized.fieldErrors) {
         const mapped: Record<string, string> = {};
         for (const [field, fieldMessage] of Object.entries(normalized.fieldErrors)) {
-          mapped[field] = fieldMessage;
+          if (typeof fieldMessage === 'string') mapped[field] = fieldMessage;
         }
         setErrors(mapped);
         const firstBrokenStep = STEP_FIELDS.findIndex((fields) =>
